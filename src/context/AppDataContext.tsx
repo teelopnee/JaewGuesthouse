@@ -17,10 +17,12 @@ import {
   ServerConfig,
   ServerState,
 } from '../types';
-import { ROOMS_DATA } from '../data/roomsData';
 import { GUESTHOUSE_CONFIG } from '../data/config';
 import { apiRequest, ApiError, getAdminToken, setAdminToken } from '../services/api';
+import { applyRoomOverrides, getSiteSummary, SiteSummary } from '../utils/siteSummary';
 import { useToast } from './ToastContext';
+
+export { applyRoomOverrides };
 
 // Customers check for new availability every 30 s, the admin every 10 s
 // (Cloudflare's free plan allows 100,000 requests a day).
@@ -39,10 +41,9 @@ const EMPTY_CONFIG: ServerConfig = {
   isDefaultPin: true,
 };
 
-function readCachedState(): ServerState | null {
+function parseState(raw: string | null | undefined): ServerState | null {
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as ServerState;
     if (parsed && parsed.config && Array.isArray(parsed.bookings)) {
       return { ...parsed, isAdmin: false };
@@ -51,6 +52,27 @@ function readCachedState(): ServerState | null {
     // ignore
   }
   return null;
+}
+
+/**
+ * The first data to show: the copy the server put into the page (so a first-time visitor never
+ * sees rooms that are closed), or the copy saved on this device - whichever is newer.
+ */
+function readCachedState(): ServerState | null {
+  let embedded: ServerState | null = null;
+  let saved: ServerState | null = null;
+  try {
+    embedded = parseState(document.getElementById('jaew-state')?.textContent);
+  } catch {
+    // ignore
+  }
+  try {
+    saved = parseState(localStorage.getItem(CACHE_KEY));
+  } catch {
+    // ignore
+  }
+  if (embedded && saved) return Number(saved.rev) > Number(embedded.rev) ? saved : embedded;
+  return embedded || saved;
 }
 
 function writeCachedState(state: ServerState) {
@@ -62,22 +84,6 @@ function writeCachedState(state: ServerState) {
   }
 }
 
-/** Default room data + the admin's saved changes. */
-export function applyRoomOverrides(overrides: Record<string, RoomOverride>): RoomItem[] {
-  return ROOMS_DATA.map((room) => {
-    const override = overrides[room.id];
-    if (!override) return room;
-    return {
-      ...room,
-      ...override,
-      prices: { ...room.prices, ...(override.prices || {}) },
-      badges: override.badges || room.badges,
-      amenities: override.amenities || room.amenities,
-      isHiddenFromRental: Boolean(override.isHiddenFromRental),
-    };
-  });
-}
-
 interface AppDataContextType {
   isReady: boolean;
   isLoading: boolean;
@@ -87,6 +93,8 @@ interface AppDataContextType {
   config: ServerConfig;
   guesthouse: GuesthouseConfig;
   rooms: RoomItem[];
+  /** What guests can book right now (open rooms only) - all room counts / prices on the page come from here. */
+  siteSummary: SiteSummary;
   bookings: BookingRecord[];
   logbookOk: boolean;
 
@@ -346,6 +354,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [config.guesthouseConfig]);
 
   const rooms = useMemo(() => applyRoomOverrides(config.roomOverrides || {}), [config.roomOverrides]);
+  // Until the server has answered we don't know which rooms are closed: say nothing rather than guess.
+  const hasData = Boolean(state);
+  const siteSummary = useMemo(() => getSiteSummary(hasData ? rooms : []), [rooms, hasData]);
 
   const value: AppDataContextType = {
     isReady,
@@ -356,6 +367,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     config,
     guesthouse,
     rooms,
+    siteSummary,
     bookings: state?.bookings || [],
     logbookOk: Boolean(state?.sync?.ok),
     refresh,
@@ -377,4 +389,9 @@ export function useAppData(): AppDataContextType {
 /** Shortcut for components that only need the guesthouse contact info. */
 export function useGuesthouse(): GuesthouseConfig {
   return useAppData().guesthouse;
+}
+
+/** Shortcut: open-room counts, guest range and starting prices (see utils/siteSummary.ts). */
+export function useSiteSummary(): SiteSummary {
+  return useAppData().siteSummary;
 }

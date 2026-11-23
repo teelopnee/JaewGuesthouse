@@ -29,7 +29,10 @@ import { useAppData } from './context/AppDataContext';
 import { useToast } from './context/ToastContext';
 import { getTodayString, getTomorrowString, normaliseDateSelection } from './utils/dateUtils';
 import { getRoomImages } from './utils/imageUtils';
-import { parsePriceNumber } from './utils/pricingUtils';
+import { findPriceProblems } from './utils/pricingUtils';
+import { getRoomNumberWithBuilding, getBuildingName } from './utils/roomUtils';
+import { formatBaht, isCheapestRoom } from './utils/siteSummary';
+import { StayRulesSection } from './components/StayRulesSection';
 import { BedDouble, Sparkles, AlertCircle, WifiOff } from 'lucide-react';
 
 export type { FilterOptions };
@@ -48,6 +51,7 @@ export default function App() {
     isOffline,
     lastSyncedTime,
     rooms: processedRooms,
+    siteSummary,
     bookings,
     config,
     refresh,
@@ -223,10 +227,8 @@ export default function App() {
     return counts;
   }, [visibleRooms]);
 
-  const minWeekdayPrice = useMemo(() => {
-    const prices = visibleRooms.map((r) => parsePriceNumber(r.prices.weekday, r.priceStart)).filter((n) => n > 0);
-    return prices.length ? Math.min(...prices) : undefined;
-  }, [visibleRooms]);
+  // Lowest weekday price of the rooms guests can book (utils/siteSummary.ts)
+  const minWeekdayPrice = siteSummary.minPrice || undefined;
 
   const countsByBed = useMemo(() => {
     let bed6 = 0;
@@ -237,10 +239,10 @@ export default function App() {
         if (r.bedSize === 6) bed6++;
         if (r.bedSize === 5) bed5++;
       }
-      if (r.priceStart === 500) count500++;
+      if (isCheapestRoom(r, siteSummary)) count500++;
     });
     return { bed6, bed5, count500 };
-  }, [visibleRooms]);
+  }, [visibleRooms, siteSummary]);
 
   const filteredRooms = useMemo(() => {
     const query = filter.searchQuery.toLowerCase().trim();
@@ -250,7 +252,8 @@ export default function App() {
       if (filter.capacity !== null && room.capacity !== filter.capacity) return false;
 
       if (filter.bedFilter === '500baht') {
-        if (room.priceStart !== 500) return false;
+        // "ห้อง 500.-" = the rooms at the lowest weekday price on the site
+        if (!isCheapestRoom(room, siteSummary)) return false;
       } else if (filter.bedFilter === '6ft') {
         if (room.capacity !== 2 || room.bedSize !== 6) return false;
       } else if (filter.bedFilter === '5ft') {
@@ -288,23 +291,43 @@ export default function App() {
       return [...list].sort((a, b) => getZonePriority(a.zone) - getZonePriority(b.zone));
     }
     return list;
-  }, [visibleRooms, isAdmin, showOnlyClosedRooms, showOnlyAvailable, filter, availabilityMap]);
+  }, [visibleRooms, isAdmin, showOnlyClosedRooms, showOnlyAvailable, filter, availabilityMap, siteSummary]);
 
   const activeFilterTitle = useMemo(() => {
     if (isAdmin && showOnlyClosedRooms) {
       return `⛔ รายการห้องพักที่ปิดการปล่อยเช่าชั่วคราว (${closedRoomsCount} ห้อง)`;
     }
-    if (filter.bedFilter === '500baht') return '🔥 ห้องพักราคา 500 บาท/คืน (ตึกสวย • ตึก 14 • ตึกน้ำ)';
-    if (filter.bedFilter === '6ft') return 'ห้องพัก 2 ท่าน (เตียง 6 ฟุต ตึกหน้า, ตึก 14, ตึกสวย)';
-    if (filter.bedFilter === '5ft') return 'ห้องพัก 2 ท่าน (เตียง 5 ฟุต ตึกน้ำ, ตึก 14, ตึก Office)';
+    // Building names come from the rooms in the list, so a closed building is never named.
+    const buildingsOf = (match: (r: RoomItem) => boolean, sep = ', ') =>
+      [...new Set(visibleRooms.filter(match).map(getBuildingName))].join(sep);
+    const inBrackets = (text: string) => (text ? ` (${text})` : '');
+    if (filter.bedFilter === '500baht') {
+      const price = siteSummary.minPrice ? ` ${formatBaht(siteSummary.minPrice)} บาท/คืน` : 'ราคาเริ่มต้น';
+      return `🔥 ห้องพักราคา${price}${inBrackets(buildingsOf((r) => isCheapestRoom(r, siteSummary), ' • '))}`;
+    }
+    if (filter.bedFilter === '6ft' || filter.bedFilter === '5ft') {
+      const size = filter.bedFilter === '6ft' ? 6 : 5;
+      const buildings = buildingsOf((r) => r.capacity === 2 && r.bedSize === size);
+      return `ห้องพัก 2 ท่าน (เตียง ${size} ฟุต${buildings ? ` ${buildings}` : ''})`;
+    }
     if (filter.capacity === 2) return 'ห้องพักสำหรับ 2 ท่าน ทั้งหมด';
-    if (filter.capacity === 4) return 'ห้องพักสำหรับ 4 ท่าน (ตึก 300 & โซน Office)';
+    if (filter.capacity === 4) return `ห้องพักสำหรับ 4 ท่าน${inBrackets(buildingsOf((r) => r.capacity === 4))}`;
     if (filter.capacity === 6) return 'ห้องชุด 14 สำหรับ 4 - 6 ท่าน (ตึก 14)';
     if (filter.capacity === 10) return 'ห้องชุด Family Suite สำหรับ 8 - 10 ท่าน (3 แอร์)';
     if (filter.capacity === 15) return 'บ้านพักส่วนตัวเป็นหลัง สำหรับ 12 - 15 ท่าน (2-3 แอร์)';
     if (filter.capacity !== null) return `ห้องพักสำหรับ ${filter.capacity} ท่าน`;
-    return `รายการห้องพักและบ้านพักทั้งหมด (${visibleRooms.length} ห้อง)`;
-  }, [filter.bedFilter, filter.capacity, isAdmin, showOnlyClosedRooms, closedRoomsCount, visibleRooms.length]);
+    const hasHouses = visibleRooms.some((r) => r.zone === 'house');
+    return `รายการห้องพัก${hasHouses ? 'และบ้านพัก' : ''}ทั้งหมด (${visibleRooms.length} ห้อง)`;
+  }, [filter.bedFilter, filter.capacity, isAdmin, showOnlyClosedRooms, closedRoomsCount, visibleRooms, siteSummary]);
+
+  // Admin warning: Saturday / holiday price lower than the weekday price (usually a typing mistake)
+  const priceWarnings = useMemo(
+    () =>
+      processedRooms
+        .map((r) => ({ roomId: r.id, label: getRoomNumberWithBuilding(r), problems: findPriceProblems(r.prices) }))
+        .filter((w) => w.problems.length > 0),
+    [processedRooms]
+  );
 
   const selectedRoomAvailability = selectedRoom ? availabilityMap.get(selectedRoom.id) : undefined;
   const similarAvailableRooms = useMemo(() => {
@@ -334,6 +357,8 @@ export default function App() {
           showOnlyClosedRooms={showOnlyClosedRooms}
           onToggleShowOnlyClosed={() => setShowOnlyClosedRooms((prev) => !prev)}
           isDefaultPin={config.isDefaultPin}
+          priceWarnings={priceWarnings}
+          onEditRoom={(roomId: string) => setAdminEditRoomId(roomId)}
         />
         </Suspense>
       )}
@@ -441,6 +466,9 @@ export default function App() {
 
         {/* 4. Location & Nearby Attractions Guide (Google Maps & Street View 360) */}
         <LocationGuideSection />
+
+        {/* 4.5 Stay rules & payment (values from the admin settings; empty lines are not shown) */}
+        <StayRulesSection />
 
         {/* 5. LINE Official Account QR Code Section */}
         <section id="line-qr-section" className="my-8 scroll-mt-16">

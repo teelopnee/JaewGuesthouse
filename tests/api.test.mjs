@@ -157,8 +157,59 @@ test('home page is filled in with SEO tags and the instant first screen', async 
     assert.ok(html.includes('"@type":"LodgingBusiness"'));
     assert.ok(html.includes('ทัก LINE จองที่พัก'));
     assert.ok(html.includes('แจ๋วเกสต์เฮ้าส์ แหลมแท่น'));
-    assert.ok(!html.includes('<!-- seo:'), 'template comment replaced');
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(res.headers.get('cache-control'), 'no-cache');
+  }
+});
+
+/** The parts of the home page that link previews and Google read. */
+async function homePage(headers = {}) {
+  const res = await fetch(BASE + '/', { headers });
+  const html = await res.text();
+  const meta = (attr, name) => new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`).exec(html)?.[1];
+  const between = (start) => html.slice(html.indexOf(start) + start.length).split('</script>')[0];
+  const ld = JSON.parse(between('<script type="application/ld+json">'));
+  const state = JSON.parse(between('<script id="jaew-state" type="application/json">'));
+  return {
+    res,
+    html,
+    description: meta('name', 'description'),
+    og: meta('property', 'og:description'),
+    twitter: meta('name', 'twitter:description'),
+    ld,
+    state,
+  };
+}
+
+test('home page: description, link preview, Google info and readable content for Facebook / LINE', async () => {
+  // every room is open in a new database
+  for (const ua of ['facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'facebookexternalhit/1.1;line-poker/1.0']) {
+    const page = await homePage({ 'User-Agent': ua });
+    assert.equal(page.res.status, 200, ua);
+    assert.ok(page.description.startsWith('แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon ที่พักแหลมแท่น ข้ามถนนถึงทะเล'), page.description);
+    assert.ok(page.description.includes('พักได้ 2 – 15 ท่าน ราคาวันธรรมดาเริ่มต้น 500 บาท/คืน'), page.description);
+    assert.ok(page.description.includes('ห้อง Seaview วิวทะเล, ห้องคู่, ห้องครอบครัว 4 ท่าน, ห้องชุด 2 ห้องนอน, บ้านพักทั้งหลัง'));
+    assert.ok(page.og.endsWith('เริ่มต้น 500.-/คืน • จองผ่าน LINE @914wtbbq'), page.og);
+    assert.equal(page.twitter, page.og);
+    assert.equal((page.html.match(/<meta name="description"/g) || []).length, 1, 'one description only');
+    assert.equal(page.ld['@type'], 'LodgingBusiness');
+    assert.equal(page.ld.priceRange, '฿500 - ฿2,800');
+    assert.equal(page.ld.telephone, '+66-64-145-5635');
+    assert.equal(page.ld.numberOfRooms, 47);
+    assert.equal(page.ld.checkinTime, undefined);
+    // readable without JavaScript
+    const root = page.html.split('<div id="root">')[1];
+    assert.ok(root.includes('>แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon</h1>'), 'h1 with the name');
+    assert.ok(root.includes('ข้ามถนนถึงทะเล ห่างหาดบางแสน ~300 ม.'));
+    assert.ok(root.includes('ทุกห้องมี แอร์ ทีวี ตู้เย็น เครื่องทำน้ำอุ่น'));
+    assert.ok(root.includes('เช่ามอไซค์ไฟฟ้า 200.-/วัน · มอไซค์ 350.-/วัน'));
+    assert.ok(root.includes('href="https://line.me/R/ti/p/@914wtbbq"'));
+    assert.ok(root.includes('href="tel:0641455635"'));
+    assert.ok(!page.html.includes('กำลังโหลดห้องพักและห้องว่างล่าสุด'), 'old loading-only screen is gone');
+    // the app starts with the same data as GET /api/state, without personal data
+    assert.equal(page.state.isAdmin, false);
+    assert.deepEqual(page.state.config, (await api('/api/state', { auth: false })).data.config);
+    for (const b of page.state.bookings) assert.equal(b.phone, undefined);
   }
 });
 
@@ -267,6 +318,17 @@ test('pricing mode, guesthouse info, page text', async () => {
   assert.equal(r.data.config.guesthouseConfig.motorcycleEnabled, 'off');
   assert.equal(r.data.config.guesthouseConfig.electricScooterEnabled, undefined);
   assert.equal(r.data.config.guesthouseConfig.hacker, undefined);
+
+  // stay rules & payment (no account number field on purpose)
+  r = await api('/api/admin/guesthouse', {
+    method: 'PUT',
+    body: { config: { bankName: 'ธนาคารทดสอบ', accountName: 'ชื่อทดสอบ', depositNote: 'x'.repeat(1200), accountNumber: '123', checkInTime: '14:00 น.' } },
+  });
+  assert.equal(r.data.config.guesthouseConfig.bankName, 'ธนาคารทดสอบ');
+  assert.equal(r.data.config.guesthouseConfig.accountName, 'ชื่อทดสอบ');
+  assert.equal(r.data.config.guesthouseConfig.depositNote.length, 1000);
+  assert.equal(r.data.config.guesthouseConfig.accountNumber, undefined);
+  assert.equal((await homePage()).ld.checkinTime, '14:00', 'saved check-in time goes into the Google info');
   const html = await (await fetch(BASE + '/')).text();
   assert.ok(html.includes('ชื่อทดสอบ'), 'saved name used on the page');
   assert.ok(!html.includes('มอเตอร์ไซค์ให้เช่า'), 'switched-off rental hidden from Google info');
@@ -287,15 +349,44 @@ test('room edits: one room, many rooms, reset', async () => {
   assert.deepEqual(r.data.config.roomOverrides['sea-1'], {
     isHiddenFromRental: true,
     priceStart: 650,
-    prices: { weekday: '650', saturday: '', specialSaturday: '', festival: '' },
+    prices: { weekday: 650, saturday: '', specialSaturday: '', festival: '' },
     badges: ['วิวทะเล'],
   });
+  // prices are kept as numbers ("1,000" -> 1000); ranges and notes stay text
+  r = await api('/api/admin/rooms/suite-1', {
+    method: 'PUT',
+    body: { override: { prices: { weekday: '3,000', saturday: '฿3,800.-', specialSaturday: '3500 - 4000', festival: 'ติดต่อสอบถาม' } } },
+  });
+  assert.deepEqual(r.data.config.roomOverrides['suite-1'].prices, {
+    weekday: 3000,
+    saturday: 3800,
+    specialSaturday: '3500 - 4000',
+    festival: 'ติดต่อสอบถาม',
+  });
+  r = await api('/api/admin/rooms/suite-1', { method: 'DELETE' });
   r = await api('/api/admin/rooms/bulk', { method: 'POST', body: { roomIds: ['sea-2', 'sea-3'], override: { isHiddenFromRental: true } } });
   assert.equal(r.data.config.roomOverrides['sea-3'].isHiddenFromRental, true);
   assert.equal((await api('/api/admin/rooms/bulk', { method: 'POST', body: { roomIds: [], override: {} } })).status, 400);
   assert.equal((await api('/api/admin/rooms/bad%20id', { method: 'PUT', body: { override: {} } })).status, 400);
   r = await api('/api/admin/rooms/sea-2', { method: 'DELETE' });
   assert.equal(r.data.config.roomOverrides['sea-2'], undefined);
+});
+
+test('home page follows the rooms that are open, straight after an admin change', async () => {
+  const before = await homePage();
+  assert.match(before.description, /2 – 15 ท่าน/);
+  // close every house and every Seaview / front-building room (like the live site today)
+  const ids = ['sea-1', 'sea-2', 'sea-3', 'sea-4', 'sea-5', 'sea-6', 'sea-7', 'house-5', 'house-7', 'house-10', 'house-11', 'house-12', 'house-18'];
+  const r = await api('/api/admin/rooms/bulk', { method: 'POST', body: { roomIds: ids, override: { isHiddenFromRental: true } } });
+  assert.equal(r.status, 200);
+  const after = await homePage();
+  assert.match(after.description, /พักได้ 2 – 10 ท่าน/);
+  assert.doesNotMatch(after.description + after.og + after.html.split('<div id="root">')[1].split('</main>')[0], /Seaview|บ้านพัก|15 ท่าน/);
+  assert.equal(after.ld.numberOfRooms, 34);
+  assert.equal(after.state.config.roomOverrides['house-5'].isHiddenFromRental, true);
+  // open them again for the next tests
+  await api('/api/admin/rooms/bulk', { method: 'POST', body: { roomIds: ids, override: { isHiddenFromRental: false } } });
+  assert.match((await homePage()).description, /2 – 15 ท่าน/);
 });
 
 test('saves from many devices at the same moment are all kept', async () => {

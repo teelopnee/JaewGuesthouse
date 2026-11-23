@@ -23,8 +23,9 @@ import {
 } from 'lucide-react';
 import { RoomItem, RoomAvailability, DateSelection, PricingMode, CustomImagesMap } from '../types';
 import { buildLineChatUrl } from '../data/config';
-import { useGuesthouse } from '../context/AppDataContext';
+import { useGuesthouse, useSiteSummary } from '../context/AppDataContext';
 import { getRentals } from '../utils/rentalUtils';
+import { formatBaht, isCheapestRoom } from '../utils/siteSummary';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { copyText } from '../utils/clipboard';
@@ -71,6 +72,7 @@ export const RoomModal: React.FC<RoomModalProps> = ({
   const [copied, setCopied] = useState(false);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const gh = useGuesthouse();
+  const summary = useSiteSummary();
 
   const displayImages = images.length > 0 ? images : room?.images || [];
   const safeImgIndex = currentImgIndex < displayImages.length ? currentImgIndex : 0;
@@ -205,9 +207,9 @@ export const RoomModal: React.FC<RoomModalProps> = ({
 
             {/* Badges on image */}
             <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-              {room.priceStart === 500 && room.capacity === 2 && !isBooked && (
+              {isCheapestRoom(room, summary) && room.capacity === 2 && !isBooked && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-red-600 via-amber-500 to-emerald-600 text-white text-xs font-black shadow-md animate-pulse">
-                  🔥 จุดเด่นยอดฮิต 500.-/คืน
+                  🔥 จุดเด่นยอดฮิต {formatBaht(summary.minPrice)}.-/คืน
                 </span>
               )}
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-slate-900/85 backdrop-blur-md text-white text-xs font-bold shadow-xs">

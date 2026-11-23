@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Sparkles,
   Download,
+  ScrollText,
 } from 'lucide-react';
 import { GuesthouseConfig } from '../types';
 import { GUESTHOUSE_CONFIG } from '../data/config';
@@ -386,7 +387,59 @@ export const GuesthouseSettingsModal: React.FC<GuesthouseSettingsModalProps> = (
             </div>
           </div>
 
-          {/* 7. Backup */}
+          {/* 7. Stay rules & payment (shown in "กติกาการเข้าพัก & การชำระเงิน" on the page) */}
+          <div className="space-y-3 pt-2 border-t border-slate-200">
+            <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+              <ScrollText className="w-4 h-4 text-sky-600" />
+              <span>กติกาการเข้าพัก & การชำระเงิน</span>
+            </h4>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              ช่องที่เว้นว่างจะไม่แสดงบนหน้าเว็บ • เวลาเช็คอิน/เช็คเอาท์และที่จอดรถด้านบนก็แสดงในส่วนนี้ด้วย •
+              <strong className="text-rose-700"> ไม่ต้องใส่เลขบัญชี</strong> (ส่งให้ลูกค้าทาง LINE เท่านั้น)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">ธนาคาร (สำหรับโอนมัดจำ)</label>
+                <input
+                  type="text"
+                  value={formData.bankName || ''}
+                  onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:border-sky-500 outline-none"
+                  placeholder="เช่น กสิกรไทย"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">ชื่อบัญชี</label>
+                <input
+                  type="text"
+                  value={formData.accountName || ''}
+                  onChange={(e) => setFormData({ ...formData, accountName: e.target.value })}
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:border-sky-500 outline-none"
+                  placeholder="ชื่อเจ้าของบัญชี (ไม่ต้องใส่เลขบัญชี)"
+                />
+              </div>
+            </div>
+            {(
+              [
+                ['depositNote', 'เงื่อนไขมัดจำ', 'มัดจำเท่าไร และต้องโอนภายในเมื่อไร'],
+                ['cancellationPolicy', 'การยกเลิก / เลื่อนวัน', 'ยกเลิก / เลื่อนวันได้ไหม ต้องแจ้งล่วงหน้ากี่วัน มัดจำคืนหรือไม่'],
+                ['accessNote', 'การเดินทาง / การเข้าที่พัก', 'มาถึงแล้วติดต่อใคร รับกุญแจที่ไหน'],
+              ] as const
+            ).map(([key, label, placeholder]) => (
+              <div key={key}>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{label}</label>
+                <textarea
+                  rows={2}
+                  value={formData[key] || ''}
+                  onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:border-sky-500 outline-none resize-y"
+                  placeholder={placeholder}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* 8. Backup */}
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <span className="text-xs font-bold text-slate-900 block">สำรองข้อมูลทั้งหมด (Backup)</span>

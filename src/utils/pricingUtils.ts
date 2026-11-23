@@ -1,4 +1,4 @@
-import { PriceTiers, DateSelection, PricingMode } from '../types';
+import { PriceTiers, PriceValue, DateSelection, PricingMode } from '../types';
 import { parseDate, addDays, getDaysDifference } from './dateUtils';
 import { getThaiHolidayName } from './holidayUtils';
 
@@ -6,12 +6,64 @@ import { getThaiHolidayName } from './holidayUtils';
  * Helper to safely extract integer price from string or number.
  * Takes the first number in the text, so "700 - 800" is 700 (not 700800) and "฿1,200.-" is 1200.
  */
-export function parsePriceNumber(val: string | number | undefined, defaultVal = 0): number {
-  if (typeof val === 'number') return val;
+export function parsePriceNumber(val: string | number | undefined | null, defaultVal = 0): number {
+  if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? Math.round(val) : defaultVal;
   if (!val) return defaultVal;
   const match = String(val).replace(/,/g, '').match(/\d+/);
   const num = match ? parseInt(match[0], 10) : NaN;
   return isNaN(num) || num <= 0 ? defaultVal : num;
+}
+
+/**
+ * How a price is saved: a plain price ("1,000", "฿1000.-", "1000 บาท") becomes the number 1000.
+ * A range ("700 - 800") or a note ("ติดต่อสอบถาม") stays text; empty stays "" (= price on request).
+ */
+export function normalizePriceValue(val: unknown): PriceValue {
+  if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? Math.round(val) : '';
+  const text = String(val ?? '').trim().slice(0, 40);
+  if (/^฿?\s*\d[\d,]*\s*(\.-|บาท)?$/.test(text)) {
+    const n = parseInt(text.replace(/[^\d]/g, ''), 10);
+    return n > 0 ? n : '';
+  }
+  return text;
+}
+
+export function normalizePriceTiers(prices: Partial<Record<keyof PriceTiers, unknown>> | undefined): PriceTiers {
+  return {
+    weekday: normalizePriceValue(prices?.weekday),
+    saturday: normalizePriceValue(prices?.saturday),
+    specialSaturday: normalizePriceValue(prices?.specialSaturday),
+    festival: normalizePriceValue(prices?.festival),
+  };
+}
+
+/** 1000 -> "1,000"; text is shown as it is; empty -> "ติดต่อสอบถาม". */
+export function formatPriceText(val: PriceValue | undefined): string {
+  if (typeof val === 'number') return val.toLocaleString('en-US');
+  const text = String(val ?? '').trim();
+  return text || 'ติดต่อสอบถาม';
+}
+
+export const PRICE_TIER_LABELS: Record<keyof PriceTiers, string> = {
+  weekday: 'วันธรรมดา',
+  saturday: 'วันเสาร์',
+  specialSaturday: 'เสาร์พิเศษ/หยุดยาว',
+  festival: 'วันหยุดเทศกาล',
+};
+
+/**
+ * Saturday / long-weekend / festival prices that are LOWER than the weekday price - almost always
+ * a typing mistake. Returns the names of those tiers (empty = nothing wrong).
+ */
+export function findPriceProblems(prices: Partial<Record<keyof PriceTiers, PriceValue>> | undefined): string[] {
+  const weekday = parsePriceNumber(prices?.weekday);
+  if (!weekday) return [];
+  return (['saturday', 'specialSaturday', 'festival'] as const)
+    .filter((tier) => {
+      const n = parsePriceNumber(prices?.[tier]);
+      return n > 0 && n < weekday;
+    })
+    .map((tier) => PRICE_TIER_LABELS[tier]);
 }
 
 /**
@@ -43,6 +95,8 @@ export function resolveRoomPriceTiers(prices: PriceTiers): {
   saturdayNum: number;
   specialSaturdayNum: number;
   festivalNum: number;
+  /** Tiers the admin left empty / "ติดต่อสอบถาม": guests are asked to contact instead of shown a price. */
+  missing: { saturday: boolean; specialSaturday: boolean; festival: boolean };
 } {
   const weekdayNum = parsePriceNumber(prices.weekday, 500);
 
@@ -63,6 +117,11 @@ export function resolveRoomPriceTiers(prices: PriceTiers): {
     saturdayNum,
     specialSaturdayNum,
     festivalNum,
+    missing: {
+      saturday: !parsePriceNumber(prices.saturday),
+      specialSaturday: !parsePriceNumber(prices.specialSaturday),
+      festival: !parsePriceNumber(prices.festival),
+    },
   };
 }
 
@@ -100,7 +159,7 @@ export function calculateStayTotalPrice(
   const checkoutStr = dates.checkout;
   const nights = Math.max(1, getDaysDifference(checkinStr, checkoutStr));
 
-  const { weekdayNum, saturdayNum, specialSaturdayNum, festivalNum } = resolveRoomPriceTiers(prices);
+  const { weekdayNum, saturdayNum, specialSaturdayNum, festivalNum, missing } = resolveRoomPriceTiers(prices);
 
   let total = 0;
   let hasInquiryNights = false;
@@ -114,7 +173,15 @@ export function calculateStayTotalPrice(
     const isLongWeekend = !isHoliday && isLongWeekendSaturday(currDateStr);
 
     const isSpecialDay = isHoliday || isSat;
-    const isContactOnly = pricingMode === 'weekday_only' && isSpecialDay;
+    // No price saved for this kind of night -> "ติดต่อสอบถาม", never a made-up price.
+    const tierMissing = isHoliday
+      ? missing.festival
+      : isLongWeekend
+      ? missing.specialSaturday
+      : isSat
+      ? missing.saturday
+      : false;
+    const isContactOnly = (pricingMode === 'weekday_only' && isSpecialDay) || tierMissing;
 
     let nightPrice = weekdayNum;
     if (isHoliday) {
@@ -193,7 +260,7 @@ export function getApplicableDisplayPrice(
   }
 
   const isSpecialDay = Boolean(activeHoliday) || hasSaturday;
-  const isContactOnly = pricingMode === 'weekday_only' && isSpecialDay;
+  const isContactOnly = (pricingMode === 'weekday_only' && isSpecialDay) || calc.hasInquiryNights;
 
   const priceLabel = isContactOnly
     ? 'ทักสอบถามราคา'

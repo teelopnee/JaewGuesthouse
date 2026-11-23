@@ -16,7 +16,7 @@ import { RoomItem, RoomOverride } from '../types';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
-import { parsePriceNumber } from '../utils/pricingUtils';
+import { parsePriceNumber, normalizePriceTiers, findPriceProblems } from '../utils/pricingUtils';
 import { getRoomNumberWithBuilding } from '../utils/roomUtils';
 
 interface AdminRoomEditModalProps {
@@ -78,12 +78,21 @@ export const AdminRoomEditModal: React.FC<AdminRoomEditModalProps> = ({ room, al
       showToast('กรุณาใส่ราคาวันธรรมดาเป็นตัวเลข เช่น 500', 'error');
       return;
     }
+    // Prices are saved as numbers (1000, not "1,000"); an empty box = "ติดต่อสอบถาม".
+    const prices = normalizePriceTiers(formData.prices);
+    const problems = findPriceProblems(prices);
+    if (
+      problems.length > 0 &&
+      !window.confirm(`ราคา${problems.join(', ')} ต่ำกว่าราคาวันธรรมดา (${prices.weekday}) ยืนยันบันทึกหรือไม่?`)
+    ) {
+      return;
+    }
     setIsSaving(true);
     try {
-      await saveRoomOverride(room.id, formData);
+      await saveRoomOverride(room.id, { ...formData, prices });
       if (selectedBulkIds.length > 0) {
         // Other rooms only receive the prices - never this room's name, number or details.
-        await saveBulkRoomOverrides(selectedBulkIds, { priceStart: formData.priceStart, prices: formData.prices });
+        await saveBulkRoomOverrides(selectedBulkIds, { priceStart: formData.priceStart, prices });
       }
       setSaveSuccess(true);
       showToast(
@@ -362,7 +371,7 @@ export const AdminRoomEditModal: React.FC<AdminRoomEditModalProps> = ({ room, al
                     })
                   }
                   className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:border-emerald-500 outline-none"
-                  placeholder="เช่น 800"
+                  placeholder="ว่าง = ติดต่อสอบถาม"
                 />
               </div>
               <div>
@@ -384,7 +393,7 @@ export const AdminRoomEditModal: React.FC<AdminRoomEditModalProps> = ({ room, al
                     })
                   }
                   className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:border-emerald-500 outline-none"
-                  placeholder="เช่น 1,000"
+                  placeholder="ว่าง = ติดต่อสอบถาม"
                 />
               </div>
               <div>
@@ -406,10 +415,19 @@ export const AdminRoomEditModal: React.FC<AdminRoomEditModalProps> = ({ room, al
                     })
                   }
                   className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:border-emerald-500 outline-none"
-                  placeholder="เช่น 1,200"
+                  placeholder="ว่าง = ติดต่อสอบถาม"
                 />
               </div>
             </div>
+
+            {findPriceProblems(formData.prices).length > 0 && (
+              <p className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold">
+                ⚠️ ราคา{findPriceProblems(formData.prices).join(', ')} ต่ำกว่าราคาวันธรรมดา กรุณาตรวจสอบ
+              </p>
+            )}
+            <p className="text-[11px] text-slate-500">
+              ใส่เป็นตัวเลข เช่น 1000 • ช่องที่เว้นว่างจะแสดงเป็น "ติดต่อสอบถาม" ให้ลูกค้า
+            </p>
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">

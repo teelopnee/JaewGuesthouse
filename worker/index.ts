@@ -58,6 +58,7 @@ import {
 } from './bookings';
 import { renderIndexHtml, robotsTxt, sitemapXml, siteBase } from './seo';
 import { Env, HttpError } from './http';
+import { normalizePriceValue } from '../src/utils/pricingUtils';
 
 type AppEnv = { Bindings: Env; Variables: { snapshot: Snapshot } };
 type Ctx = Context<AppEnv>;
@@ -314,6 +315,13 @@ app.get('/api/admin/session', async (c) => {
   return c.json({ valid: isAdminRequest(c.env, settings, c.req.raw) });
 });
 
+// Every admin save changes what the home page says (rooms, prices, bookings): clear its short cache
+// straight away, before the admin gets the answer.
+app.use('/api/admin/*', async (c, next) => {
+  await next();
+  if (c.req.method !== 'GET' && c.res.status < 400) await purgePageCache(c.req.url);
+});
+
 app.use('/api/admin/*', async (c, next) => {
   const snap = await loadSnapshot(c.env.DB);
   if (!isAdminRequest(c.env, snap.settings, c.req.raw)) {
@@ -359,7 +367,11 @@ const GUESTHOUSE_KEYS = [
   'name', 'nameEn', 'slogan', 'subSlogan', 'locationTitle', 'address', 'googleMapsUrl', 'lineId', 'lineOaUrl',
   'phonePrimary', 'phoneSecondary', 'phonePrimaryDisplay', 'phoneSecondaryDisplay', 'checkInTime', 'checkOutTime',
   'scooterPrice', 'electricScooterPrice', 'motorcyclePrice', 'parkingInfo',
+  // "กติกาการเข้าพัก & การชำระเงิน" (no account number on purpose: it is only sent on LINE)
+  'bankName', 'accountName',
 ];
+/** Longer notes for the stay rules. */
+const GUESTHOUSE_NOTE_KEYS = ['depositNote', 'cancellationPolicy', 'accessNote'];
 /** Show / hide switches; anything other than "on" / "off" is ignored. */
 const GUESTHOUSE_SWITCH_KEYS = ['electricScooterEnabled', 'motorcycleEnabled'];
 
@@ -369,6 +381,9 @@ app.put('/api/admin/guesthouse', async (c) => {
   const clean: Record<string, string> = {};
   for (const key of GUESTHOUSE_KEYS) {
     if (input[key] !== undefined) clean[key] = cleanString(input[key], 500);
+  }
+  for (const key of GUESTHOUSE_NOTE_KEYS) {
+    if (input[key] !== undefined) clean[key] = cleanString(input[key], 1000);
   }
   for (const key of GUESTHOUSE_SWITCH_KEYS) {
     if (input[key] === 'on' || input[key] === 'off') clean[key] = input[key];
@@ -408,13 +423,14 @@ app.post('/api/admin/reset-all', (c) =>
 // Rooms: open/close, details, prices
 // ---------------------------------------------------------------------------
 
+/** Prices are saved as numbers (1000, not "1,000"); ranges / notes stay text, empty = "ติดต่อสอบถาม". */
 function cleanPrices(v: unknown) {
   if (!isPlainObject(v)) return undefined;
   return {
-    weekday: cleanString(v.weekday, 40),
-    saturday: cleanString(v.saturday, 40),
-    specialSaturday: cleanString(v.specialSaturday, 40),
-    festival: cleanString(v.festival, 40),
+    weekday: normalizePriceValue(v.weekday),
+    saturday: normalizePriceValue(v.saturday),
+    specialSaturday: normalizePriceValue(v.specialSaturday),
+    festival: normalizePriceValue(v.festival),
   };
 }
 
@@ -623,20 +639,79 @@ app.get('/uploads/:name', async (c) => {
 app.all('/uploads/*', (c) => c.json({ error: 'ไม่พบไฟล์' }, 404));
 
 // ---------------------------------------------------------------------------
-// The website: every other page gets index.html, filled in with the saved guesthouse info
+// The website: every other page gets index.html, filled in with the open rooms, prices and the
+// saved guesthouse info (seo.ts). The result is kept for a short time in Cloudflare's cache of the
+// data centre that served it; every admin save clears it at once (see purgePageCache).
+// (Cloudflare has no such cache on *.workers.dev, so there every visit is built fresh.)
 // ---------------------------------------------------------------------------
 
 let indexTemplate: string | undefined;
+const PAGE_CACHE_SECONDS = 60;
+
+function pageCacheKeys(url: string): Request[] {
+  const { protocol, hostname } = new URL(url);
+  // the admin may save on jaew-guesthouse.com while guests use www.jaew-guesthouse.com (or the other way round)
+  const hosts = [hostname];
+  const isDomain = /[a-z]/i.test(hostname.replace(/^www\./, '')) && hostname.includes('.') && !hostname.includes(':');
+  if (isDomain) hosts.push(hostname.startsWith('www.') ? hostname.slice(4) : `www.${hostname}`);
+  return hosts.map((h) => new Request(`${protocol}//${h}/__page-cache/index.html`));
+}
+
+function pageCache(): Cache | undefined {
+  try {
+    return typeof caches === 'undefined' ? undefined : caches.default;
+  } catch {
+    return undefined;
+  }
+}
+
+async function purgePageCache(url: string) {
+  const cache = pageCache();
+  if (!cache) return;
+  try {
+    await Promise.all(pageCacheKeys(url).map((key) => cache.delete(key)));
+  } catch (err) {
+    console.warn('[page cache] clear failed:', (err as Error).message);
+  }
+}
 
 app.get('*', async (c) => {
+  const cache = pageCache();
+  const [cacheKey] = pageCacheKeys(c.req.url);
+  let cached: Response | undefined;
+  try {
+    cached = await cache?.match(cacheKey);
+  } catch (err) {
+    console.warn('[page cache] read failed:', (err as Error).message);
+  }
+  if (cached) {
+    return new Response(cached.body, {
+      headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-cache', 'X-Page-Cache': 'hit' },
+    });
+  }
+
   if (!indexTemplate) {
     const res = await c.env.ASSETS.fetch(new URL('/', c.req.url));
     if (!res.ok) throw new Error('dist/index.html not found - run "npm run build" first');
     indexTemplate = await res.text();
   }
-  const { settings } = await loadSnapshot(c.env.DB);
+  const snap = await loadSnapshot(c.env.DB);
+  // Same data a guest gets from GET /api/state (the saved copy of the logbook; the page refreshes it at once)
+  const publicState = buildState(c, snap, false);
+  const html = await renderIndexHtml(indexTemplate, siteBase(c.req.raw), snap.settings, publicState);
+  if (cache) {
+    const copy = new Response(html, {
+      headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': `public, max-age=${PAGE_CACHE_SECONDS}` },
+    });
+    try {
+      c.executionCtx.waitUntil(cache.put(cacheKey, copy).catch(() => undefined));
+    } catch (err) {
+      console.warn('[page cache] save failed:', (err as Error).message);
+    }
+  }
   c.header('Cache-Control', 'no-cache');
-  return c.html(renderIndexHtml(indexTemplate, siteBase(c.req.raw), settings));
+  c.header('X-Page-Cache', 'miss');
+  return c.html(html);
 });
 
 app.onError((err, c) => {

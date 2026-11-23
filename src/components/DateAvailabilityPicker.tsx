@@ -248,7 +248,9 @@ export const DateAvailabilityPicker: React.FC<DateAvailabilityPickerProps> = ({
                       </div>
                     ) : (
                       <div className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-700 font-medium">
-                        <span>🟢 วันธรรมดา (อา.-ศ.) เรทราคาเริ่มต้นสุดคุ้ม {(minWeekdayPrice || 500).toLocaleString()}.-</span>
+                        <span>
+                          🟢 วันธรรมดา (อา.-ศ.) เรทราคา{minWeekdayPrice ? `เริ่มต้นสุดคุ้ม ${minWeekdayPrice.toLocaleString()}.-` : 'สุดคุ้ม'}
+                        </span>
                       </div>
                     )}
                   </div>

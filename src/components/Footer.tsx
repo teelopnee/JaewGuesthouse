@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Phone, MessageCircle, MapPin, Clock, Compass, ExternalLink, Waves, Copy, Check, Lock } from 'lucide-react';
-import { useGuesthouse } from '../context/AppDataContext';
+import { useGuesthouse, useSiteSummary } from '../context/AppDataContext';
 import { copyText } from '../utils/clipboard';
+import { capacitySentence } from '../utils/siteSummary';
 
 interface FooterProps {
   onOpenAdminPin?: () => void;
@@ -14,6 +15,7 @@ export const Footer: React.FC<FooterProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const activeConfig = useGuesthouse();
+  const capacityText = capacitySentence(useSiteSummary());
 
   const handleCopyLineId = async () => {
     if (await copyText(activeConfig.lineId)) {
@@ -38,7 +40,7 @@ export const Footer: React.FC<FooterProps> = ({
               </h3>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              ที่พักแหลมแท่น ชลบุรี ข้ามถนนถึงทะเล (ห่างจากหาดบางแสนประมาณ 300 เมตร) รองรับตั้งแต่ 2 ท่านจนถึงยกก๊วน 15 ท่าน พร้อมสิ่งอำนวยความสะดวกครบครัน สบายใจเหมือนอยู่บ้าน
+              ที่พักแหลมแท่น ชลบุรี ข้ามถนนถึงทะเล (ห่างจากหาดบางแสนประมาณ 300 เมตร){capacityText ? ` ${capacityText}` : ''} พร้อมสิ่งอำนวยความสะดวกครบครัน สบายใจเหมือนอยู่บ้าน
             </p>
             <div className="text-xs text-slate-400 space-y-1">
               <div className="flex items-center gap-1.5 text-slate-300">

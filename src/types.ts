@@ -1,10 +1,16 @@
 export type PricingMode = 'full' | 'weekday_only';
 
+/**
+ * A price as the admin saved it: a number (500) - or text for a range ("700 - 800") or when the
+ * price is given on request ("ติดต่อสอบถาม" / empty). Older saves may still hold text like "1,000".
+ */
+export type PriceValue = number | string;
+
 export interface PriceTiers {
-  weekday: string;        // วันธรรมดา (อา.-ศ.) e.g. "500", "700 - 800"
-  saturday: string;       // วันเสาร์ e.g. "800", "1,000 - 1,200"
-  specialSaturday: string;// วันเสาร์พิเศษ / วันหยุดยาว e.g. "1,000", "1,400"
-  festival: string;       // วันเทศกาล (ปีใหม่/สงกรานต์) e.g. "1,200", "1,800"
+  weekday: PriceValue;         // วันธรรมดา (อา.-ศ.) e.g. 500, "700 - 800"
+  saturday: PriceValue;        // วันเสาร์ e.g. 800
+  specialSaturday: PriceValue; // วันเสาร์พิเศษ / วันหยุดยาว e.g. 1000
+  festival: PriceValue;        // วันเทศกาล (ปีใหม่/สงกรานต์) e.g. 1200
 }
 
 export type ZoneType =
@@ -120,6 +126,13 @@ export interface GuesthouseConfig {
   /** 'on' | 'off' — show the regular motorbike rental to guests. */
   motorcycleEnabled: string;
   parkingInfo: string;
+  /** "กติกาการเข้าพัก & การชำระเงิน" - empty = that line is not shown. */
+  depositNote: string;
+  cancellationPolicy: string;
+  /** Bank and account name for the deposit (the account number is only sent on LINE). */
+  bankName: string;
+  accountName: string;
+  accessNote: string;
 }
 
 export interface CreativeElementOverride {

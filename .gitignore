@@ -1,7 +1,8 @@
 node_modules/
 dist/
 dist-server/
-data/
+# old local data from the Railway version (NOT src/data/, which is the room list and must be kept)
+/data/
 coverage/
 .DS_Store
 *.log

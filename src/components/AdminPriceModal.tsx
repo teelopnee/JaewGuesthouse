@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Save, DollarSign, CheckCircle2, Tag, Search, Sliders, Sparkles } from 'lucide-react';
 import { RoomItem, RoomOverride, PricingMode } from '../types';
 import { getRoomNumberWithBuilding } from '../utils/roomUtils';
-import { parsePriceNumber } from '../utils/pricingUtils';
+import { parsePriceNumber, normalizePriceTiers, findPriceProblems, formatPriceText } from '../utils/pricingUtils';
 import { useCreative } from '../context/CreativeContext';
 import { useAppData } from '../context/AppDataContext';
 import { useToast } from '../context/ToastContext';
@@ -28,11 +28,13 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
   const { showToast } = useToast();
   useBodyScrollLock(isOpen);
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
-  const [weekdayPrice, setWeekdayPrice] = useState('500');
-  const [saturdayPrice, setSaturdayPrice] = useState('800');
-  const [specialSatPrice, setSpecialSatPrice] = useState('1,000');
-  const [festivalPrice, setFestivalPrice] = useState('1,200');
-  const [priceStartNum, setPriceStartNum] = useState(500);
+  // Start empty: the owner types every price. (Ready-made 800 / 1,000 / 1,200 used to be saved
+  // together with a new weekday price - that is how the suites got a Saturday price of 800.)
+  const [weekdayPrice, setWeekdayPrice] = useState('');
+  const [saturdayPrice, setSaturdayPrice] = useState('');
+  const [specialSatPrice, setSpecialSatPrice] = useState('');
+  const [festivalPrice, setFestivalPrice] = useState('');
+  const [priceStartNum, setPriceStartNum] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -78,17 +80,26 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
       showToast('กรุณาใส่ราคาวันธรรมดาเป็นตัวเลข เช่น 500', 'error');
       return;
     }
+    // Saved as numbers (1000, not "1,000"); an empty box = "ติดต่อสอบถาม".
+    const prices = normalizePriceTiers({
+      weekday: weekdayPrice,
+      saturday: saturdayPrice,
+      specialSaturday: specialSatPrice,
+      festival: festivalPrice,
+    });
+    const problems = findPriceProblems(prices);
+    if (
+      problems.length > 0 &&
+      !window.confirm(`ราคา${problems.join(', ')} ต่ำกว่าราคาวันธรรมดา (${prices.weekday}) ยืนยันบันทึกหรือไม่?`)
+    ) {
+      return;
+    }
 
     setIsSaving(true);
     try {
       const override: RoomOverride = {
-        priceStart: priceStartNum,
-        prices: {
-          weekday: weekdayPrice,
-          saturday: saturdayPrice,
-          specialSaturday: specialSatPrice,
-          festival: festivalPrice,
-        },
+        priceStart: priceStartNum || parsePriceNumber(prices.weekday),
+        prices,
       };
 
       await saveBulkRoomOverrides(selectedRoomIds, override);
@@ -295,8 +306,7 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
                   value={saturdayPrice}
                   onChange={(e) => setSaturdayPrice(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-300 focus:border-emerald-500 font-bold text-slate-900 outline-none shadow-2xs"
-                  placeholder="800"
-                  required
+                  placeholder="ว่าง = ติดต่อสอบถาม"
                 />
               </div>
               <div>
@@ -308,8 +318,7 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
                   value={specialSatPrice}
                   onChange={(e) => setSpecialSatPrice(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-300 focus:border-emerald-500 font-bold text-slate-900 outline-none shadow-2xs"
-                  placeholder="1,000"
-                  required
+                  placeholder="ว่าง = ติดต่อสอบถาม"
                 />
               </div>
               <div>
@@ -321,11 +330,21 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
                   value={festivalPrice}
                   onChange={(e) => setFestivalPrice(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-rose-300 focus:border-rose-500 font-bold text-rose-700 outline-none shadow-2xs"
-                  placeholder="1,200"
-                  required
+                  placeholder="ว่าง = ติดต่อสอบถาม"
                 />
               </div>
             </div>
+
+            {findPriceProblems({ weekday: weekdayPrice, saturday: saturdayPrice, specialSaturday: specialSatPrice, festival: festivalPrice }).length > 0 && (
+              <p className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold">
+                ⚠️ ราคา
+                {findPriceProblems({ weekday: weekdayPrice, saturday: saturdayPrice, specialSaturday: specialSatPrice, festival: festivalPrice }).join(', ')}
+                ต่ำกว่าราคาวันธรรมดา กรุณาตรวจสอบ
+              </p>
+            )}
+            <p className="text-[11px] text-emerald-900">
+              ใส่เป็นตัวเลข เช่น 1000 • ช่องวันเสาร์/วันหยุดที่เว้นว่าง ลูกค้าจะเห็นเป็น "ติดต่อสอบถาม"
+            </p>
 
             <div className="flex items-center gap-4 pt-1">
               <div>
@@ -334,7 +353,7 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
                 </label>
                 <input
                   type="number"
-                  value={priceStartNum}
+                  value={priceStartNum || ''}
                   onChange={(e) => setPriceStartNum(Math.max(0, parseInt(e.target.value) || 0))}
                   className="w-36 px-3 py-2 text-xs rounded-xl bg-white border border-slate-300 focus:border-emerald-500 font-bold text-slate-900 outline-none shadow-2xs"
                 />
@@ -406,12 +425,17 @@ export const AdminPriceModal: React.FC<AdminPriceModalProps> = ({
                           {getRoomNumberWithBuilding(room)}
                         </span>
                         <span className="text-[10px] text-slate-500 block truncate">
-                          {room.capacityLabel} • ปกติ ฿{room.prices.weekday} | เสาร์ ฿{room.prices.saturday}
+                          {room.capacityLabel} • ปกติ ฿{formatPriceText(room.prices.weekday)} | เสาร์ ฿{formatPriceText(room.prices.saturday)}
                         </span>
+                        {findPriceProblems(room.prices).length > 0 && (
+                          <span className="text-[10px] font-bold text-amber-700 block truncate">
+                            ⚠️ {findPriceProblems(room.prices).join(', ')} ต่ำกว่าวันธรรมดา
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className="text-[11px] font-bold text-rose-600 shrink-0">
-                      หยุด ฿{room.prices.festival || room.prices.specialSaturday || room.prices.saturday}
+                      หยุด ฿{formatPriceText(room.prices.festival || room.prices.specialSaturday || room.prices.saturday)}
                     </span>
                   </div>
                 );

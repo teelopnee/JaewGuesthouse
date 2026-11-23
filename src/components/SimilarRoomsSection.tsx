@@ -3,6 +3,7 @@ import { RoomItem, DateSelection, CustomImagesMap } from '../types';
 import { Sparkles, Users, ChevronRight } from 'lucide-react';
 import { formatThaiDateRange } from '../utils/dateUtils';
 import { getRoomImages, handleImageError } from '../utils/imageUtils';
+import { formatPriceText } from '../utils/pricingUtils';
 
 interface SimilarRoomsSectionProps {
   rooms: RoomItem[];
@@ -62,7 +63,7 @@ export const SimilarRoomsSection: React.FC<SimilarRoomsSectionProps> = ({
                   {room.roomNumber}
                 </span>
                 <span className="text-xs font-black text-emerald-600 shrink-0">
-                  เริ่ม ฿{room.prices.weekday}
+                  เริ่ม ฿{formatPriceText(room.prices.weekday)}
                 </span>
               </div>
 

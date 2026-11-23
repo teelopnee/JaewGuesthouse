@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { X, MessageCircle, Phone, Copy, Check, Calendar, Users, ExternalLink, QrCode, Sparkles } from 'lucide-react';
 import { RoomItem, DateSelection, PricingMode } from '../types';
 import { buildLineChatUrl, phoneDisplayNumber } from '../data/config';
-import { useGuesthouse } from '../context/AppDataContext';
+import { useGuesthouse, useSiteSummary } from '../context/AppDataContext';
+import { formatBaht, isCheapestRoom } from '../utils/siteSummary';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { formatThaiDateRange } from '../utils/dateUtils';
@@ -31,6 +32,7 @@ export const QuickBookingModal: React.FC<QuickBookingModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const gh = useGuesthouse();
+  const summary = useSiteSummary();
 
   useBodyScrollLock(Boolean(room));
   useEscapeKey(Boolean(room), onClose);
@@ -155,9 +157,11 @@ ${isBooked ? 'รบกวนแอดมินเช็คคิวหลุด
                     เรทวันเสาร์
                   </span>
                 ) : (
-                  room.priceStart === 500 && (
+                  isCheapestRoom(room, summary) &&
+                  room.capacity === summary.minPriceGuests &&
+                  summary.minPricePerPerson > 0 && (
                     <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded ml-1">
-                      คนละ 250.-
+                      คนละ {formatBaht(summary.minPricePerPerson)}.-
                     </span>
                   )
                 )}

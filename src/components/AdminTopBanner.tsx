@@ -31,6 +31,9 @@ interface AdminTopBannerProps {
   showOnlyClosedRooms?: boolean;
   onToggleShowOnlyClosed?: () => void;
   isDefaultPin?: boolean;
+  /** Rooms whose Saturday / holiday price is lower than the weekday price. */
+  priceWarnings?: { roomId: string; label: string; problems: string[] }[];
+  onEditRoom?: (roomId: string) => void;
 }
 
 export const AdminTopBanner: React.FC<AdminTopBannerProps> = ({
@@ -49,6 +52,8 @@ export const AdminTopBanner: React.FC<AdminTopBannerProps> = ({
   showOnlyClosedRooms = false,
   onToggleShowOnlyClosed,
   isDefaultPin = false,
+  priceWarnings = [],
+  onEditRoom,
 }) => {
   return (
     <div className="relative sm:sticky top-0 z-50 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg border-b-2 border-amber-500 transition-all">
@@ -81,6 +86,21 @@ export const AdminTopBanner: React.FC<AdminTopBannerProps> = ({
             >
               <AlertTriangle className="w-3 h-3" />
               <span>ยังใช้ PIN 1234 • กดเปลี่ยน</span>
+            </button>
+          )}
+
+          {priceWarnings.length > 0 && (
+            <button
+              onClick={() => onEditRoom?.(priceWarnings[0].roomId)}
+              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer text-left"
+              title={priceWarnings.map((w) => `${w.label}: ${w.problems.join(', ')} ต่ำกว่าราคาวันธรรมดา`).join(' | ')}
+            >
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              <span>
+                ราคาวันเสาร์/วันหยุดต่ำกว่าวันธรรมดา {priceWarnings.length} ห้อง (
+                {priceWarnings.slice(0, 3).map((w) => w.label).join(', ')}
+                {priceWarnings.length > 3 ? ' ...' : ''}) • กดแก้
+              </span>
             </button>
           )}
 

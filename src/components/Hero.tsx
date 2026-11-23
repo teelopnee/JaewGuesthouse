@@ -1,7 +1,8 @@
 import React from 'react';
 import { Waves, Sparkles, MapPin, Bike, Eye } from 'lucide-react';
-import { useGuesthouse } from '../context/AppDataContext';
+import { useGuesthouse, useSiteSummary } from '../context/AppDataContext';
 import { getRentals } from '../utils/rentalUtils';
+import { capacitySentence, formatBaht } from '../utils/siteSummary';
 import { useCreative } from '../context/CreativeContext';
 import { CreativeWrapper } from './CreativeWrapper';
 
@@ -13,7 +14,11 @@ interface HeroProps {
 export const Hero: React.FC<HeroProps> = ({ onScrollToFilter, onSelect500Filter }) => {
   const { isCreativeMode } = useCreative();
   const gh = useGuesthouse();
+  const summary = useSiteSummary();
   const rentals = getRentals(gh);
+  // Built from the rooms that are open right now (utils/siteSummary.ts) - never typed in by hand.
+  const capacityText = capacitySentence(summary);
+  const minPriceText = summary.minPrice ? formatBaht(summary.minPrice) : '';
   // "แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon" -> big name + smaller "By K.Joon"
   const byAt = gh.name.search(/\sBy\s/i);
   const titleMain = byAt > 0 ? gh.name.slice(0, byAt) : gh.name;
@@ -88,12 +93,13 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToFilter, onSelect500Filter 
             <CreativeWrapper
               id="hero_desc"
               tag="p"
-              defaultText={`ที่พักแหลมแท่นราคาสบายกระเป๋า ใกล้หาดบางแสน รองรับตั้งแต่ 2 ท่าน จนถึงยกก๊วน 12 - 15 ท่าน (ห้อง Seaview วิวทะเล, ห้องชุด, บ้านพักเป็นหลัง)${rentals.any ? ` พร้อมบริการ${rentals.names}ให้เช่า` : ''}`}
+              defaultText={`ที่พักแหลมแท่นราคาสบายกระเป๋า ใกล้หาดบางแสน${capacityText ? ` ${capacityText}` : ''}${rentals.any ? ` พร้อมบริการ${rentals.names}ให้เช่า` : ''}`}
               className="text-xs sm:text-sm text-slate-200 max-w-xl font-normal leading-relaxed block"
             />
 
             {/* Quick feature tags */}
             <div className="flex flex-col sm:flex-row flex-wrap gap-2 pt-1 text-xs text-white/90">
+              {minPriceText && (
               <CreativeWrapper id="hero_500_btn_wrapper" tag="div" className="w-full sm:w-auto inline-block">
                 <button
                   type="button"
@@ -104,10 +110,11 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToFilter, onSelect500Filter 
                   }}
                   className="w-full sm:w-auto inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 active:scale-98 text-white font-black px-4 py-3 rounded-2xl shadow-md cursor-pointer transition-all touch-manipulation text-center"
                 >
-                  <span className="block">🔥 จุดเด่นยอดฮิต: เริ่มต้น 500.-/คืน</span>
-                  <span className="block text-amber-100 text-xs sm:text-sm font-extrabold bg-black/20 px-2.5 py-0.5 rounded-lg">(กดดูห้อง 500) ➔</span>
+                  <span className="block">🔥 จุดเด่นยอดฮิต: เริ่มต้น {minPriceText}.-/คืน</span>
+                  <span className="block text-amber-100 text-xs sm:text-sm font-extrabold bg-black/20 px-2.5 py-0.5 rounded-lg">(กดดูห้อง {minPriceText}) ➔</span>
                 </button>
               </CreativeWrapper>
+              )}
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="inline-flex items-center gap-1 bg-white/20 backdrop-blur-md px-2.5 py-1.5 rounded-xl">

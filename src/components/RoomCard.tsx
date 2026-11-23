@@ -16,10 +16,11 @@ import {
 } from 'lucide-react';
 import { RoomItem, RoomAvailability, DateSelection, PricingMode } from '../types';
 import { buildLineChatUrl, phoneDisplayNumber } from '../data/config';
-import { useGuesthouse } from '../context/AppDataContext';
+import { useGuesthouse, useSiteSummary } from '../context/AppDataContext';
 import { formatThaiDate } from '../utils/dateUtils';
 import { getApplicableDisplayPrice } from '../utils/pricingUtils';
 import { getRoomNumberWithBuilding } from '../utils/roomUtils';
+import { formatBaht, isCheapestRoom } from '../utils/siteSummary';
 import { handleImageError } from '../utils/imageUtils';
 
 interface RoomCardProps {
@@ -54,6 +55,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
 }) => {
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const gh = useGuesthouse();
+  const summary = useSiteSummary();
 
   const displayImages = images.length > 0 ? images : room.images;
   const safeImgIndex = currentImgIndex < displayImages.length ? currentImgIndex : 0;
@@ -70,7 +72,9 @@ export const RoomCard: React.FC<RoomCardProps> = ({
 
   const isBooked = availability?.isBooked ?? false;
   const isHidden = isAdmin && Boolean(room.isHiddenFromRental);
-  const is500Baht = room.priceStart === 500 && room.capacity === 2;
+  // The cheapest 2-guest rooms on the site ("เริ่มต้น 500.-" today) - follows the admin's prices.
+  const is500Baht = isCheapestRoom(room, summary) && room.capacity === 2;
+  const minPriceText = formatBaht(summary.minPrice);
   const p = getApplicableDisplayPrice(dates, room.prices, pricingMode);
   const isSpecialDay = p.isHolidayRate || p.isWeekendRate;
   const waitlistLineUrl = buildLineChatUrl(
@@ -110,8 +114,8 @@ export const RoomCard: React.FC<RoomCardProps> = ({
         text: `รวม ${p.nights} คืน ฿${p.totalPrice.toLocaleString()}`,
         className: 'text-emerald-700 font-semibold',
       });
-    } else if (is500Baht && !isSpecialDay) {
-      priceNote.push({ text: 'ตกคนละ ฿250', className: 'text-emerald-700 font-semibold' });
+    } else if (is500Baht && !isSpecialDay && summary.minPricePerPerson) {
+      priceNote.push({ text: `ตกคนละ ฿${formatBaht(summary.minPricePerPerson)}`, className: 'text-emerald-700 font-semibold' });
     }
   }
 
@@ -213,7 +217,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
               <span className={`${pill} bg-amber-400 text-slate-950`}>⭐ วันเสาร์</span>
             ) : is500Baht ? (
               <span className={`${pill} bg-gradient-to-r from-red-600 via-amber-500 to-emerald-600 text-white`}>
-                🔥 500.- วันธรรมดา
+                🔥 {minPriceText}.- วันธรรมดา
               </span>
             ) : null}
           </div>
@@ -272,7 +276,7 @@ export const RoomCard: React.FC<RoomCardProps> = ({
 
           <div className="flex flex-wrap gap-1">
             {room.badges.map((b, badgeIdx) => {
-              const highlight = b.includes('500') || b.includes('สุดคุ้ม');
+              const highlight = (summary.minPrice > 0 && b.includes(String(summary.minPrice))) || b.includes('สุดคุ้ม');
               return (
                 <span
                   key={`${b}-${badgeIdx}`}

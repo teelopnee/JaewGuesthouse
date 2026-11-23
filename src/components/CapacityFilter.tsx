@@ -18,6 +18,8 @@ import { getThaiHolidayName } from '../utils/holidayUtils';
 import { getDaysDifference, addDays, parseDate } from '../utils/dateUtils';
 import { parsePriceNumber } from '../utils/pricingUtils';
 import { getBuildingName } from '../utils/roomUtils';
+import { useSiteSummary } from '../context/AppDataContext';
+import { formatBaht, isCheapestRoom } from '../utils/siteSummary';
 
 interface CapacityFilterProps {
   filter: FilterOptions;
@@ -42,6 +44,9 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
   pricingMode,
 }) => {
   const { isCreativeMode } = useCreative();
+  // Cheapest weekday price of the open rooms (500 today) - the "ห้อง 500.-" button follows it.
+  const summary = useSiteSummary();
+  const minPrice = formatBaht(summary.minPrice);
 
   // Cheapest weekday price for each group, so the buttons follow the admin's price changes.
   const minWeekdayPrice = (capacity: number): string | null => {
@@ -61,14 +66,14 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
   const show = {
     bed6: countsByBed.bed6 > 0,
     bed5: countsByBed.bed5 > 0,
-    room500: countsByBed.count500 > 0,
+    room500: countsByBed.count500 > 0 && summary.minPrice > 0,
     cap4: countCapacity(4) > 0,
     cap6: countCapacity(6) > 0,
     cap10: countCapacity(10) > 0,
     cap15: countCapacity(15) > 0,
   };
-  // "ตึกสวย • ตึก 14 • ตึกน้ำ" and the bed sizes, taken from the 500.- rooms that are open.
-  const rooms500 = rooms.filter((r) => r.priceStart === 500);
+  // "ตึกสวย • ตึก 14 • ตึกน้ำ" and the bed sizes, taken from the cheapest rooms that are open.
+  const rooms500 = rooms.filter((r) => isCheapestRoom(r, summary));
   const buildings500 = [...new Set(rooms500.map(getBuildingName))].join(' • ');
   const bedSizes500 = [...new Set(rooms500.map((r) => r.bedSize).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
   const bedText500 = bedSizes500.length > 1
@@ -76,6 +81,15 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
     : bedSizes500.length === 1
     ? `เตียง ${bedSizes500[0]} ฟุต`
     : '';
+  // Search examples taken from rooms that are open (never a closed building or price).
+  const searchExamples = [
+    rooms.find((r) => /^\d+$/.test(r.roomNumber.trim()))?.roomNumber.trim(),
+    ...[...new Set(rooms.map(getBuildingName))].slice(0, 2),
+    summary.minPrice ? String(summary.minPrice) : undefined,
+    countsByBed.bed6 > 0 ? '6 ฟุต' : countsByBed.bed5 > 0 ? '5 ฟุต' : undefined,
+  ].filter(Boolean);
+  const searchPlaceholder = `ค้นหา เช่น ${searchExamples.join(', ')}... (กด Enter เพื่อเลื่อนดู)`;
+
   // Primary options
   const isAllSelected = filter.capacity === null && filter.bedFilter === 'all';
   const is2pBed6Selected = filter.capacity === 2 && filter.bedFilter === '6ft';
@@ -142,7 +156,7 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
               <span className="text-[10px] leading-none uppercase font-bold tracking-tight text-amber-950">
                 เพียง
               </span>
-              <span className="text-base leading-none font-black">500.-</span>
+              <span className="text-base leading-none font-black">{minPrice}.-</span>
               <span className="text-[9px] leading-none font-medium text-amber-900">/คืน</span>
             </div>
             <div>
@@ -151,10 +165,10 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
                   🔥 จุดเด่นยอดฮิต
                 </span>
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                  ห้องพักเริ่มต้น 500 บาท/คืน{buildings500 ? ` (${buildings500})` : ''}
+                  ห้องพักเริ่มต้น {minPrice} บาท/คืน{buildings500 ? ` (${buildings500})` : ''}
                 </h3>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-bold">
-                  เริ่มต้น 500.-
+                  เริ่มต้น {minPrice}.-
                 </span>
               </div>
               <p className="text-xs text-slate-600 mt-1 font-medium leading-relaxed flex flex-col justify-between">
@@ -163,15 +177,21 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
               {/* Dynamic context note to avoid conflict */}
               {activeHolidays.length > 0 ? (
                 <div className="mt-1 text-[11px] font-extrabold text-rose-700 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200 flex flex-col justify-between">
-                  <span>⚠️ วันที่คุณเลือกตรงกับวันหยุดนักขัตฤกษ์ ({activeHolidays.join(', ')}): ราคา 500 บาทมีเฉพาะวันธรรมดา สำหรับวันหยุดระบบจะแสดงและคิดเรทตามวันหยุดจริง</span>
+                  <span>⚠️ วันที่คุณเลือกตรงกับวันหยุดนักขัตฤกษ์ ({activeHolidays.join(', ')}): ราคา {minPrice} บาทมีเฉพาะวันธรรมดา สำหรับวันหยุดระบบจะแสดงและคิดเรทตามวันหยุดจริง</span>
                 </div>
               ) : hasSaturday ? (
                 <div className="mt-1 text-[11px] font-bold text-amber-900 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200 flex flex-col justify-between">
-                  <span>⭐ วันที่คุณเลือกตรงกับคืนวันเสาร์: ราคา 500 บาทมีเฉพาะวันธรรมดา (อา.-ศ.) คืนวันเสาร์จะคิดเรทตามปฏิทินสุดสัปดาห์</span>
+                  <span>⭐ วันที่คุณเลือกตรงกับคืนวันเสาร์: ราคา {minPrice} บาทมีเฉพาะวันธรรมดา (อา.-ศ.) คืนวันเสาร์จะคิดเรทตามปฏิทินสุดสัปดาห์</span>
                 </div>
               ) : (
                 <div className="mt-1 text-[11px] font-semibold text-emerald-800 flex flex-col justify-between">
-                  <span>🟢 ราคาวันธรรมดาสุดคุ้ม ตกเฉลี่ยคนละ 250 บาท เข้าพักได้สบายใจ</span>
+                  <span>
+                    🟢 ราคาวันธรรมดาสุดคุ้ม
+                    {summary.minPricePerPerson > 0 && summary.minPriceGuests > 1
+                      ? ` ตกเฉลี่ยคนละ ${formatBaht(summary.minPricePerPerson)} บาท`
+                      : ''}{' '}
+                    เข้าพักได้สบายใจ
+                  </span>
                 </div>
               )}
             </div>
@@ -184,7 +204,7 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white'
               }`}
             >
-              <span>{is500Selected ? '✓ กำลังดูห้อง 500.-' : 'แตะดูห้อง 500.- ทันที 👉'}</span>
+              <span>{is500Selected ? `✓ กำลังดูห้อง ${minPrice}.-` : `แตะดูห้อง ${minPrice}.- ทันที 👉`}</span>
             </span>
           </div>
         </div>
@@ -287,7 +307,7 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
           </button>
           )}
 
-          {/* 4. เฉพาะห้อง 500 บาท - HIGHLIGHTED */}
+          {/* 4. เฉพาะห้องราคาเริ่มต้น (500 บาท) - HIGHLIGHTED */}
           {show.room500 && (
           <button
             onClick={() => handleSelectFilter({ ...filter, capacity: null, bedFilter: '500baht' })}
@@ -302,7 +322,7 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
               🔥 จุดเด่น
             </span>
             <User className={`w-4 h-4 sm:w-5 sm:h-5 mb-1 ${is500Selected ? 'text-white' : 'text-emerald-700'}`} />
-            <span className="text-xs sm:text-sm font-black leading-tight">ห้อง 500.-</span>
+            <span className="text-xs sm:text-sm font-black leading-tight">ห้อง {minPrice}.-</span>
           </button>
           )}
 
@@ -419,7 +439,7 @@ export const CapacityFilter: React.FC<CapacityFilterProps> = ({
                 scrollToRooms();
               }
             }}
-            placeholder="ค้นหา เช่น Seaview, 204, 14, 500, บ้านหลัง, 6 ฟุต, 3 แอร์... (กด Enter เพื่อเลื่อนดู)"
+            placeholder={searchPlaceholder}
             className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all text-slate-800 placeholder:text-slate-400"
           />
           {filter.searchQuery && (
