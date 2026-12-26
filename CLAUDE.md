@@ -7,10 +7,25 @@
 
 ## สถานะ
 
-- เว็บจริง: https://jaew-guesthouse.teelopnee.workers.dev (Cloudflare Workers + D1) ใช้งานได้ปกติ
+- เว็บจริง: https://www.jaew-guesthouse.com (Cloudflare Workers + D1) ใช้งานได้ปกติ
+- ลิงก์ใน QR ที่พิมพ์แล้ว: https://jaew-guesthouse.teelopnee.workers.dev ต้องใช้ได้ต่อไป
+- โดเมน `jaew-guesthouse.com` ไม่ได้ตั้งไว้ใน `wrangler.jsonc` ให้ดูในหน้า Cloudflare ของเจ้าของ อย่าลบหรือย้ายเอง
 - โค้ดที่ออนไลน์อยู่ตรงกับ commit `9bf8e01` บน `main`
 - ไม่มี CI และไม่มี auto-deploy: push ขึ้น GitHub แล้วเว็บจริง **ไม่เปลี่ยน** จนกว่าจะรัน `npm run deploy`
 - เว็บเก่าบน Railway ปิดแล้ว
+
+## สิทธิ์ (แต่ละคน/แต่ละบัญชีใช้ของตัวเอง ไม่ใช้รหัสร่วมกัน)
+
+| งาน | ต้องมีอะไร | ใครให้ |
+|---|---|---|
+| อ่านโค้ด รันเทสต์ | ไม่ต้องมี (รีโป public) | - |
+| push โค้ด | บัญชี GitHub ที่ถูกเชิญเป็น collaborator | เจ้าของรีโป |
+| deploy | Cloudflare API token แยกหนึ่งอันต่อหนึ่งคน (`CLOUDFLARE_API_TOKEN`) | เจ้าของบัญชี Cloudflare |
+| แก้ห้อง/ราคา/รูปบนเว็บ | PIN แอดมิน (ทั้งระบบมีรหัสเดียว แยกรายคนไม่ได้) | เจ้าของเว็บ |
+
+- ห้ามขอให้เจ้าของพิมพ์รหัสหรือ token ลงในแชต และห้าม commit
+- ทดลองในเครื่องใช้ `TOKEN_SECRET` และ `PIN_PEPPER` ที่สุ่มใหม่ใน `.dev.vars` ไม่ต้องใช้ค่าจริง
+- ถ้ามีหลายเซสชันทำพร้อมกัน ให้แยก branch และ `git pull` ก่อนเริ่ม ให้ deploy ทีละคนจาก `main` ล่าสุดเท่านั้น
 
 ## ห้ามทำ
 
