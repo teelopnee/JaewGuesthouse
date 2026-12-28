@@ -1,7 +1,7 @@
 # ส่งต่องาน: เว็บแจ๋วเกสต์เฮ้าส์ แหลมแท่น
 
 อ่าน `README.md` ก่อน (วิธีใช้งาน โครงสร้าง ระบบสำรอง) ไฟล์นี้มีเฉพาะสิ่งที่ README ไม่ได้บอก
-ตรวจล่าสุด: 26 ธ.ค. 2026
+ตรวจล่าสุด: 28 ธ.ค. 2026
 
 รีโปนี้เป็น **public** ห้าม commit รหัส PIN, secret, ข้อมูลลูกค้า หรือรายละเอียดช่องโหว่ที่ยังไม่ได้แก้
 
@@ -10,8 +10,9 @@
 - เว็บจริง: https://www.jaew-guesthouse.com (Cloudflare Workers + D1) ใช้งานได้ปกติ
 - ลิงก์ใน QR ที่พิมพ์แล้ว: https://jaew-guesthouse.teelopnee.workers.dev ต้องใช้ได้ต่อไป
 - โดเมน `jaew-guesthouse.com` ไม่ได้ตั้งไว้ใน `wrangler.jsonc` ให้ดูในหน้า Cloudflare ของเจ้าของ อย่าลบหรือย้ายเอง
-- โค้ดที่ออนไลน์อยู่ตรงกับ commit `9bf8e01` บน `main`
-- ไม่มี CI และไม่มี auto-deploy: push ขึ้น GitHub แล้วเว็บจริง **ไม่เปลี่ยน** จนกว่าจะรัน `npm run deploy`
+- **push เข้า `main` = ขึ้นเว็บจริงทันที** (Cloudflare Workers Builds ต่อกับรีโปนี้ตั้งแต่ 28 ธ.ค. 2026: `npm run build` แล้ว `npx wrangler deploy`)
+  งานที่ยังไม่เสร็จหรือเจ้าของยังไม่ตกลง ให้อยู่ใน branch อื่น
+- Cloudflare ไม่ได้รันเทสต์ให้ และไม่ได้รัน migration ของ D1 ต้องรันเทสต์เองก่อน push
 - เว็บเก่าบน Railway ปิดแล้ว
 
 ## สิทธิ์ (แต่ละคน/แต่ละบัญชีใช้ของตัวเอง ไม่ใช้รหัสร่วมกัน)
@@ -58,8 +59,10 @@ npx vite build
 
 ## Deploy
 
-ต้องล็อกอิน Cloudflare บัญชีเจ้าของเว็บ (`npx wrangler login`) ในเครื่อง
-หรือมี API token ในเซสชันคลาวด์ จากนั้น `npm run deploy` แล้วเปิดเว็บจริงเช็คซ้ำ
+ปกติ: รันเทสต์ให้ผ่าน แล้ว push เข้า `main` จากนั้นเปิดเว็บจริงเช็คซ้ำ (ผล build ดูที่ Cloudflare → jaew-guesthouse → Deployments)
+
+ถ้ามีไฟล์ใหม่ใน `migrations/` หรือ auto-deploy ใช้ไม่ได้: ล็อกอิน Cloudflare บัญชีเจ้าของเว็บ (`npx wrangler login`)
+ในเครื่อง หรือใช้ API token ในเซสชันคลาวด์ แล้วรัน `npm run deploy`
 
 ## งานค้าง (ยังไม่ได้แก้)
 
