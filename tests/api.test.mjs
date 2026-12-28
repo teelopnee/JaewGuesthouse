@@ -193,7 +193,7 @@ test('home page: description, link preview, Google info and readable content for
     assert.equal(page.twitter, page.og);
     assert.equal((page.html.match(/<meta name="description"/g) || []).length, 1, 'one description only');
     assert.equal(page.ld['@type'], 'LodgingBusiness');
-    assert.equal(page.ld.priceRange, '฿500 - ฿2,800');
+    assert.equal(page.ld.priceRange, '฿500 - ฿3,000');
     assert.equal(page.ld.telephone, '+66-64-145-5635');
     assert.equal(page.ld.numberOfRooms, 47);
     assert.equal(page.ld.checkinTime, undefined);

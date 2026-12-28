@@ -61,15 +61,6 @@ export function getNextSaturdayString(): string {
   return addDays(getThisSaturdayString(), 7);
 }
 
-/** Next date (today or later) that falls on the given month/day, e.g. 23 Oct or 13 Apr. */
-export function getNextOccurrence(month: number, day: number): string {
-  const today = getTodayString();
-  const year = parseDate(today).getFullYear();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const thisYear = `${year}-${pad(month)}-${pad(day)}`;
-  return thisYear >= today ? thisYear : `${year + 1}-${pad(month)}-${pad(day)}`;
-}
-
 export function formatThaiDate(dateStr: string, includeDayOfWeek = false): string {
   if (!isValidDateString(dateStr)) return '';
   const d = parseDate(dateStr);

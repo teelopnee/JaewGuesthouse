@@ -3,7 +3,6 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, CheckCircle2, X, C
 import { DateSelection } from '../types';
 import {
   formatThaiDate,
-  getNextOccurrence,
   getTodayString,
   getTomorrowString,
   getThisSaturdayString,
@@ -12,10 +11,11 @@ import {
   parseDate,
   formatDateToISO,
   THAI_MONTHS_FULL,
+  THAI_MONTHS_SHORT,
   THAI_DAYS_SHORT,
   getDaysDifference,
 } from '../utils/dateUtils';
-import { getThaiHolidayName } from '../utils/holidayUtils';
+import { getThaiHolidayName, getUpcomingHolidays } from '../utils/holidayUtils';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 
@@ -54,8 +54,7 @@ export const DateAvailabilityPicker: React.FC<DateAvailabilityPickerProps> = ({
   const tomorrowStr = getTomorrowString();
   const thisSatStr = getThisSaturdayString();
   const nextSatStr = getNextSaturdayString();
-  const piyaDayStr = getNextOccurrence(10, 23);
-  const songkranStr = getNextOccurrence(4, 13);
+  const upcomingHolidays = getUpcomingHolidays(todayStr, 3);
 
   // Quick preset clicks
   const handleSelectPreset = (checkin: string, nights = 1) => {
@@ -314,29 +313,23 @@ export const DateAvailabilityPicker: React.FC<DateAvailabilityPickerProps> = ({
                   ⭐ เสาร์หน้า
                 </button>
 
-                {/* Upcoming Public Holiday Fast Preset: 23 Oct (Chulalongkorn Day) */}
-                <button
-                  onClick={() => handleSelectPreset(piyaDayStr, 1)}
-                  className={`px-3 py-1.5 rounded-xl font-bold transition-all touch-manipulation cursor-pointer border shrink-0 ${
-                    dates.checkin === piyaDayStr
-                      ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                      : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200'
-                  }`}
-                >
-                  🎉 วันปิยมหาราช (23 ต.ค.)
-                </button>
-
-                {/* Songkran Fast Preset: 13 Apr */}
-                <button
-                  onClick={() => handleSelectPreset(songkranStr, 1)}
-                  className={`px-3 py-1.5 rounded-xl font-bold transition-all touch-manipulation cursor-pointer border shrink-0 ${
-                    dates.checkin === songkranStr
-                      ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                      : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200'
-                  }`}
-                >
-                  🎉 วันสงกรานต์ (13 เม.ย.)
-                </button>
+                {/* Next public holidays, read from holidayUtils */}
+                {upcomingHolidays.map(({ date, name }) => {
+                  const day = parseDate(date);
+                  return (
+                    <button
+                      key={date}
+                      onClick={() => handleSelectPreset(date, 1)}
+                      className={`px-3 py-1.5 rounded-xl font-bold transition-all touch-manipulation cursor-pointer border shrink-0 ${
+                        dates.checkin === date
+                          ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                          : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200'
+                      }`}
+                    >
+                      🎉 {name} ({day.getDate()} {THAI_MONTHS_SHORT[day.getMonth()]})
+                    </button>
+                  );
+                })}
               </div>
             </>
           );

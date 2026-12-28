@@ -549,12 +549,12 @@ const RAW_ROOMS_DATA: RoomItem[] = [
   },
 
   // ==========================================
-  // 3. โซนห้องชุด (ห้องชุด 1-2 อยู่ชั้น 1 รับ 8-10 คน, 3 แอร์, 2,800 บาท)
+  // 3. โซนห้องชุด (ห้องชุด 1-2 อยู่ชั้น 1 รับ 8-10 คน, 3 แอร์, 3,000 บาท)
   // ==========================================
   {
     id: 'suite-1',
     roomNumber: 'ห้องชุด 1',
-    displayName: 'ห้องชุด 1 (Family Suite ชั้น 1 3 แอร์ รับ 8-10 ท่าน 2,800.-)',
+    displayName: 'ห้องชุด 1 (Family Suite ชั้น 1 3 แอร์ รับ 8-10 ท่าน 3,000.-)',
     zone: 'suite',
     zoneName: 'ห้องชุด (8-10 คน)',
     floor: 1,
@@ -565,9 +565,9 @@ const RAW_ROOMS_DATA: RoomItem[] = [
     coolingType: 'air',
     hasBalcony: true,
     hasSeaView: false,
-    priceStart: 2800,
+    priceStart: 3000,
     prices: {
-      weekday: '2,800',
+      weekday: '3,000',
       saturday: CONTACT_PRICE,
       specialSaturday: CONTACT_PRICE,
       festival: CONTACT_PRICE,
@@ -595,7 +595,7 @@ const RAW_ROOMS_DATA: RoomItem[] = [
   {
     id: 'suite-2',
     roomNumber: 'ห้องชุด 2',
-    displayName: 'ห้องชุด 2 (Family Suite ชั้น 1 3 แอร์ รับ 8-10 ท่าน 2,800.-)',
+    displayName: 'ห้องชุด 2 (Family Suite ชั้น 1 3 แอร์ รับ 8-10 ท่าน 3,000.-)',
     zone: 'suite',
     zoneName: 'ห้องชุด (8-10 คน)',
     floor: 1,
@@ -606,9 +606,9 @@ const RAW_ROOMS_DATA: RoomItem[] = [
     coolingType: 'air',
     hasBalcony: true,
     hasSeaView: false,
-    priceStart: 2800,
+    priceStart: 3000,
     prices: {
-      weekday: '2,800',
+      weekday: '3,000',
       saturday: CONTACT_PRICE,
       specialSaturday: CONTACT_PRICE,
       festival: CONTACT_PRICE,

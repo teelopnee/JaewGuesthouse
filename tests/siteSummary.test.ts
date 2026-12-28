@@ -21,6 +21,7 @@ import {
   formatPriceText,
   normalizePriceValue,
 } from '../src/utils/pricingUtils';
+import { getUpcomingHolidays } from '../src/utils/holidayUtils';
 import { captureRefFromUrl, sanitizeRef, withRefNote } from '../src/utils/refTracking';
 import { buildJsonLd, clockTime, internationalPhone, seoText, siteSummaryFor, staticContent } from '../worker/seo';
 
@@ -261,4 +262,22 @@ test('LINE messages end with "(มาจาก: ...)" and the link is encoded co
   assert.equal(captureRefFromUrl(''), 'fb1');
   // links without a message (add friend) are unchanged
   assert.equal(buildLineChatUrl(GUESTHOUSE_CONFIG), 'https://line.me/R/ti/p/@914wtbbq');
+});
+
+test('holiday shortcuts: next holidays only, one button per name, no substitute days', () => {
+  assert.deepEqual(getUpcomingHolidays('2026-12-28', 3), [
+    { date: '2026-12-31', name: 'วันสิ้นปี' },
+    { date: '2027-01-01', name: 'วันขึ้นปีใหม่' },
+    { date: '2027-02-21', name: 'วันมาฆบูชา' },
+  ]);
+  assert.deepEqual(getUpcomingHolidays('2027-04-06', 2), [
+    { date: '2027-04-13', name: 'วันสงกรานต์' },
+    { date: '2027-05-01', name: 'วันแรงงานแห่งชาติ' },
+  ]);
+});
+
+test('suite names carry the same weekday price the owner saved (3,000)', () => {
+  const suites = ROOMS_DATA.filter((r) => r.id === 'suite-1' || r.id === 'suite-2');
+  assert.equal(suites.length, 2);
+  for (const r of suites) assert.ok(r.displayName.includes('3,000.-'));
 });

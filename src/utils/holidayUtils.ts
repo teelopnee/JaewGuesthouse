@@ -183,3 +183,20 @@ export function isHolidayOrWeekend(dateStr: string): { isSpecial: boolean; name?
   return { isSpecial: false, isHoliday: false };
 }
 
+/**
+ * The next public holidays after `fromDate` (not including it), nearest first. Each name appears
+ * once, on its first day (Songkran = 13 Apr), and substitute days are left out.
+ */
+export function getUpcomingHolidays(fromDate: string, limit: number): HolidayInfo[] {
+  const found: HolidayInfo[] = [];
+  const [y, m, d] = fromDate.split('-').map(Number);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  for (let i = 1; i <= 366 && found.length < limit; i++) {
+    const day = new Date(y, m - 1, d + i);
+    const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    const name = getThaiHolidayName(date)?.replace(/\s*\(.*\)$/, '');
+    if (!name || name.includes('ชดเชย') || found.some((h) => h.name === name)) continue;
+    found.push({ date, name });
+  }
+  return found;
+}
