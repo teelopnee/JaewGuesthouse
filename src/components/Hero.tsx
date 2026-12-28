@@ -19,7 +19,7 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToFilter, onSelect500Filter 
   // Built from the rooms that are open right now (utils/siteSummary.ts) - never typed in by hand.
   const capacityText = capacitySentence(summary);
   const minPriceText = summary.minPrice ? formatBaht(summary.minPrice) : '';
-  // "แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon" -> big name + smaller "By K.Joon"
+  // A name like "ชื่อที่พัก By ชื่อคน" -> big name + smaller "By ..." (the admin can still set one)
   const byAt = gh.name.search(/\sBy\s/i);
   const titleMain = byAt > 0 ? gh.name.slice(0, byAt) : gh.name;
   const titleBy = byAt > 0 ? gh.name.slice(byAt + 1) : '';
@@ -39,15 +39,14 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToFilter, onSelect500Filter 
         <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-md border border-sky-100/80 bg-slate-900 text-white p-4 sm:p-7 flex flex-col justify-between gap-3 sm:gap-4 min-h-[320px] sm:min-h-[380px]">
           {/* Background Image with optimized loading & overlay */}
           <img
-            src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80"
-            alt="บรรยากาศริมทะเล"
-            className="absolute inset-0 w-full h-full object-cover object-center scale-105"
+            src="/images/hero_view_room302.jpg"
+            alt="วิวทะเลจริงจากระเบียงห้อง 302 เห็นตึกเหลืองของแจ๋วและต้นมะพร้าวริมทะเล"
+            className="absolute inset-x-0 top-0 w-full h-[62%] sm:h-full object-cover object-[50%_40%]"
             loading="eager"
             referrerPolicy="no-referrer"
           />
-          {/* Subtle gradient overlays for readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-900/65 to-slate-900/40" />
-          <div className="absolute inset-0 bg-sky-950/20 mix-blend-multiply" />
+          {/* The photo stays clear at the top; it fades to dark behind the text so the text is easy to read */}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 from-40% via-slate-900/75 via-62% to-transparent to-80% sm:from-slate-950/95 sm:from-30% sm:via-slate-900/80 sm:via-65% sm:to-85%" />
 
           {/* Top Badges inside Hero (In-Flow Flex Row) */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
@@ -65,8 +64,8 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToFilter, onSelect500Filter 
           </div>
 
           {/* Hero Main Content */}
-          <div className="relative z-10 space-y-2 sm:space-y-3 my-auto">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/25 border border-sky-300/40 backdrop-blur-md text-sky-200 text-xs font-medium">
+          <div className="relative z-10 space-y-2 sm:space-y-3 mt-auto pt-24 sm:pt-32 [text-shadow:0_1px_8px_rgb(2_6_23/0.85)]">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/60 border border-sky-300/40 backdrop-blur-md text-sky-200 text-xs font-medium">
               <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               <span>สะดวก รวดเร็ว จองผ่าน LINE OA</span>
             </div>

@@ -156,7 +156,7 @@ test('home page is filled in with SEO tags and the instant first screen', async 
     assert.ok(html.includes(`<link rel="canonical" href="${BASE}/" />`), `canonical on ${path}`);
     assert.ok(html.includes('"@type":"LodgingBusiness"'));
     assert.ok(html.includes('ทัก LINE จองที่พัก'));
-    assert.ok(html.includes('แจ๋วเกสต์เฮ้าส์ แหลมแท่น'));
+    assert.ok(html.includes('แจ๋วเกสต์เฮ้าส์ บางแสน'));
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('cache-control'), 'no-cache');
   }
@@ -186,7 +186,7 @@ test('home page: description, link preview, Google info and readable content for
   for (const ua of ['facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'facebookexternalhit/1.1;line-poker/1.0']) {
     const page = await homePage({ 'User-Agent': ua });
     assert.equal(page.res.status, 200, ua);
-    assert.ok(page.description.startsWith('แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon ที่พักแหลมแท่น ข้ามถนนถึงทะเล'), page.description);
+    assert.ok(page.description.startsWith('แจ๋วเกสต์เฮ้าส์ บางแสน ที่พักแหลมแท่น ข้ามถนนถึงทะเล'), page.description);
     assert.ok(page.description.includes('พักได้ 2 – 15 ท่าน ราคาวันธรรมดาเริ่มต้น 500 บาท/คืน'), page.description);
     assert.ok(page.description.includes('ห้อง Seaview วิวทะเล, ห้องคู่, ห้องครอบครัว 4 ท่าน, ห้องชุด 2 ห้องนอน, บ้านพักทั้งหลัง'));
     assert.ok(page.og.endsWith('เริ่มต้น 500.-/คืน • จองผ่าน LINE @914wtbbq'), page.og);
@@ -199,7 +199,7 @@ test('home page: description, link preview, Google info and readable content for
     assert.equal(page.ld.checkinTime, undefined);
     // readable without JavaScript
     const root = page.html.split('<div id="root">')[1];
-    assert.ok(root.includes('>แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon</h1>'), 'h1 with the name');
+    assert.ok(root.includes('>แจ๋วเกสต์เฮ้าส์ บางแสน</h1>'), 'h1 with the name');
     assert.ok(root.includes('ข้ามถนนถึงทะเล ห่างหาดบางแสน ~300 ม.'));
     assert.ok(root.includes('ทุกห้องมี แอร์ ทีวี ตู้เย็น เครื่องทำน้ำอุ่น'));
     assert.ok(root.includes('เช่ามอไซค์ไฟฟ้า 200.-/วัน · มอไซค์ 350.-/วัน'));

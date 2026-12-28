@@ -205,13 +205,13 @@ test('meta description, Google info and the static page follow the open rooms', 
     addressCountry: 'TH',
   });
   assert.deepEqual(ld.geo, { '@type': 'GeoCoordinates', latitude: 13.2998882, longitude: 100.9008211 });
-  assert.equal(ld.hasMap, 'https://maps.app.goo.gl/yCwbHLkrpCiAARXJA');
+  assert.equal(ld.hasMap, 'https://www.google.com/maps/search/?api=1&query=13.2998882,100.9008211');
   assert.deepEqual(ld.sameAs, ['https://line.me/R/ti/p/@914wtbbq']);
   assert.deepEqual(ld.amenityFeature.map((a) => a.name), ['Air conditioning', 'TV', 'Refrigerator', 'Water heater']);
   assert.equal('checkinTime' in ld, false, 'no check-in time until the owner saves one');
 
   const html = staticContent(settings, s);
-  assert.match(html, /<h1[^>]*>แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K\.Joon<\/h1>/);
+  assert.match(html, /<h1[^>]*>แจ๋วเกสต์เฮ้าส์ บางแสน<\/h1>/);
   assert.match(html, /ห้องคู่ · 2 ท่าน<\/span><b[^>]*>เริ่มต้น 500\.-\/คืน/);
   assert.match(html, /ห้องชุด 2 ห้องนอน · 8–10 ท่าน<\/span><b[^>]*>เริ่มต้น 3,000\.-\/คืน/);
   assert.match(html, /ทุกห้องมี แอร์ ทีวี ตู้เย็น เครื่องทำน้ำอุ่น/);

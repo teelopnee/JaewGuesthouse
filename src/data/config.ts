@@ -3,13 +3,15 @@ import { withRefNote } from '../utils/refTracking';
 
 /** Default guesthouse info. The admin can override any field in "ตั้งค่าที่พัก & ติดต่อ". */
 export const GUESTHOUSE_CONFIG: GuesthouseConfig = {
-  name: 'แจ๋วเกสต์เฮ้าส์ แหลมแท่น By K.Joon',
-  nameEn: 'Jaew Guesthouse Laem Thaen By K.Joon',
+  name: 'แจ๋วเกสต์เฮ้าส์ บางแสน',
+  nameEn: 'Jaew Guesthouse Bangsaen',
   slogan: 'ที่พักแหลมแท่น ข้ามถนนถึงทะเล (ห่างจากหาดบางแสนประมาณ 300 เมตร)',
   subSlogan: 'เดินเล่นรับลมทะเลชิลๆ ใกล้ร้านอาหารและวอคกิ้งสตรีท',
   locationTitle: 'แหลมแท่น ต.แสนสุข อ.เมืองชลบุรี จ.ชลบุรี (ห่างหาดบางแสนประมาณ 300 เมตร)',
   address: 'แหลมแท่น ถนนเลียบหาดบางแสน ตำบลแสนสุข อำเภอเมืองชลบุรี จังหวัดชลบุรี 20130',
-  googleMapsUrl: 'https://maps.app.goo.gl/yCwbHLkrpCiAARXJA',
+  // Plain pin (no business page): the Google Maps page made by the previous manager still shows a phone number
+  // that is no longer used. Switch back to the page's own link once the owner can edit that page.
+  googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=13.2998882,100.9008211',
   lineId: '@914wtbbq',
   lineOaUrl: 'https://line.me/R/ti/p/@914wtbbq',
   phonePrimary: '0641455635',

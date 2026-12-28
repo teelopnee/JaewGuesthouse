@@ -149,7 +149,8 @@ export const LocationGuideSection: React.FC = () => {
   const shortName = gh.name.replace(/\s+By\s.*$/i, '');
 
   const googleMapsAppUrl = gh.googleMapsUrl;
-  const googleStreetViewUrl = 'https://maps.app.goo.gl/GSeczAQ1ePLWtdLX6';
+  const googleStreetViewUrl = 
+    'https://www.google.com/maps/@?api=1&map_action=pano&pano=X7P7VvxPSC38JraasPBqWQ&viewpoint=13.2997227,100.9007758&heading=313.8&pitch=4';
 
   return (
     <section id="location-section" className="my-8 scroll-mt-16">
