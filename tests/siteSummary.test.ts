@@ -281,3 +281,11 @@ test('suite names carry the same weekday price the owner saved (3,000)', () => {
   assert.equal(suites.length, 2);
   for (const r of suites) assert.ok(r.displayName.includes('3,000.-'));
 });
+
+test('2-guest rooms in ตึก Office have the bed size the owner gave (6 ft)', () => {
+  for (const id of ['off-201', 'off-202', 'off-203', 'b300-301', 'b300-302', 'b300-303', 'b300-306']) {
+    const r = ROOMS_DATA.find((x) => x.id === id)!;
+    assert.equal(r.bedSize, 6, id);
+    assert.ok(r.bedType.includes('6 ฟุต') && r.badges.some((b) => b.includes('6 ฟุต')), id);
+  }
+});

@@ -49,7 +49,7 @@
 ```bash
 npm ci
 npm run typecheck
-npm run test:unit      # 15 ข้อ
+npm run test:unit      # 16 ข้อ
 npx vite build
 (sleep 30; pkill -f '[p]ort 8799') & node --test tests/api.test.mjs    # 24 ข้อ
 ```
